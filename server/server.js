@@ -14,6 +14,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASS || 'shoppro2026';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(24).toString('hex');
+const NTFY_TOPIC = process.env.NTFY_TOPIC || '';      // push topic for new-order alerts (ntfy.sh)
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 const FREE_SHIPPING_OVER = 5000;
 const FLAT_SHIPPING = 75;
 
@@ -89,6 +91,32 @@ function isAdmin(req) {
 function requireAdmin(req, res, next) {
   if (!isAdmin(req)) return res.status(401).json({ error: 'Sign in required' });
   next();
+}
+
+/** Sends a push alert for a new order. Deliberately carries no customer details:
+    the ntfy relay is a public service, so only the reference and the money travel. */
+async function notifyNewOrder(order) {
+  if (!NTFY_TOPIC) return;
+  const lines = [
+    'New order ' + order.reference,
+    'Items: ' + order.itemCount,
+    'Total: ' + Number(order.total).toLocaleString('en-US') + ' EGP',
+    order.payment === 'card' ? 'Payment: card' : 'Payment: cash on delivery'
+  ];
+  try {
+    const res = await fetch('https://ntfy.sh/' + encodeURIComponent(NTFY_TOPIC), {
+      method: 'POST',
+      headers: Object.assign({
+        Title: 'New order ' + order.reference,
+        Priority: 'high',
+        Tags: 'shopping_cart'
+      }, PUBLIC_URL ? { Click: PUBLIC_URL + '/admin/' } : {}),
+      body: lines.join('\n')
+    });
+    if (!res.ok) console.error('[ntfy] HTTP ' + res.status);
+  } catch (err) {
+    console.error('[ntfy] ' + err.message);
+  }
 }
 
 const wrap = (fn) => (req, res) => {
@@ -193,6 +221,13 @@ app.post('/api/orders', wrap(async (req, res) => {
   } finally {
     client.release();
   }
+
+  notifyNewOrder({
+    reference,
+    total: priced.total,
+    itemCount: priced.lines.reduce((n, l) => n + l.qty, 0),
+    payment: body.payment === 'card' ? 'card' : 'cod'
+  });
 
   res.status(201).json({
     reference,
@@ -311,6 +346,7 @@ async function start() {
     console.log(`Shop Pro running on http://localhost:${PORT}`);
     console.log(`Admin dashboard: http://localhost:${PORT}/admin  (user: ${ADMIN_USER})`);
     console.log(`Storage: ${USE_MEMORY ? 'in-memory Postgres (dev)' : 'Postgres'}`);
+    console.log(`Order alerts: ${NTFY_TOPIC ? 'ntfy topic ' + NTFY_TOPIC : 'off (set NTFY_TOPIC)'}`);
   });
 }
 
