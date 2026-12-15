@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Pro — متجر إلكتروني للأجهزة التقنية</title>
+<meta name="description" content="Shop Pro — متجر إلكتروني للموبايلات واللابتوبات والسماعات والساعات الذكية بأسعار مصرية وضمان محلي.">
+<meta name="theme-color" content="#070b18">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/plex-ar-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/plex-ar-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/styles.css?v=20261215f">
+</head>
+<body data-page="home" data-title="meta.title.home">
+<a class="skip-link" href="#main">تخطي إلى المحتوى</a>
+
+<div class="announce">
+  <div class="wrap">
+    <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-truck"></use></svg>
+    <span data-i18n="announce">شحن مجاني للطلبات فوق 5,000 ج.م — ودفع عند الاستلام في كل المحافظات</span>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Shop Pro">
+      <span class="brand__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/icons.svg#i-bolt"></use></svg></span>
+      <span class="brand__text">
+        <span class="brand__name">Shop Pro</span>
+        <span class="brand__tag" data-i18n="brand.tag">Shop Smart</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html" data-nav="home" data-i18n="nav.home">الرئيسية</a>
+      <a href="shop.html" data-nav="shop" data-i18n="nav.shop">المتجر</a>
+      <a href="about.html" data-nav="about" data-i18n="nav.about">من إحنا</a>
+      <a href="contact.html" data-nav="contact" data-i18n="nav.contact">اتصل بنا</a>
+      <a href="track.html" data-nav="track" data-i18n="nav.track">متابعة طلبك</a>
+    </nav>
+    <div class="header-actions">
+      <button class="lang-switch" type="button" data-lang-switch data-i18n-aria="lang.aria" aria-label="التبديل إلى الإنجليزية">
+        <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-globe"></use></svg>
+        <span data-lang-label>English</span>
+      </button>
+      <a class="cart-btn" href="cart.html">
+        <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-cart"></use></svg>
+        <span class="cart-label" data-i18n="nav.cart">السلة</span>
+        <span class="cart-count" data-cart-count data-empty="true">0</span>
+      </a>
+      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav">
+        <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-menu"></use></svg>
+        <span class="sr-only" data-i18n="nav.menu">القائمة</span>
+      </button>
+    </div>
+  </div>
+  <nav class="mobile-nav" id="mobile-nav" data-mobile-nav hidden aria-label="Mobile">
+    <a href="index.html" data-nav="home" data-i18n="nav.home">الرئيسية</a>
+    <a href="shop.html" data-nav="shop" data-i18n="nav.shop">المتجر</a>
+    <a href="about.html" data-nav="about" data-i18n="nav.about">من إحنا</a>
+    <a href="contact.html" data-nav="contact" data-i18n="nav.contact">اتصل بنا</a>
+    <a href="track.html" data-i18n="nav.track">متابعة طلبك</a>
+    <a href="cart.html" data-i18n="nav.cart">السلة</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap hero__inner">
+      <div class="hero__copy">
+        <span class="eyebrow" data-i18n="hero.eyebrow">متجر إلكتروني مصري</span>
+        <h1><span data-i18n="hero.title">منتجات مميزة لحياة أفضل</span></h1>
+        <p class="hero__sub" data-i18n="hero.sub">أحدث الموبايلات واللابتوبات والسماعات والساعات الذكية.</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary btn--lg" href="shop.html">
+            <span data-i18n="hero.cta">تسوّق الآن</span>
+            <svg class="icon icon--flip" aria-hidden="true"><use href="assets/img/icons.svg#i-arrow"></use></svg>
+          </a>
+          <a class="btn btn--ghost btn--lg" href="#categories" data-i18n="hero.cta2">تصفّح الأقسام</a>
+        </div>
+        <div class="hero__proof">
+          <div><strong class="num" data-i18n="hero.p1v">100%</strong><span data-i18n="hero.p1">منتجات أصلية</span></div>
+          <div><strong class="num" data-i18n="hero.p2v">+12 ألف</strong><span data-i18n="hero.p2">عميل سعيد</span></div>
+          <div><strong data-i18n="hero.p3v">9ص – 10م</strong><span data-i18n="hero.p3">دعم كل يوم</span></div>
+        </div>
+      </div>
+      <div class="hero__art">
+        <div class="hero__stage">
+          <picture><source media="(max-width:720px)" srcset="assets/img/hero-mobile.jpg"><img src="assets/img/hero.jpg" alt="موبايلات ولابتوبات وسماعات وساعات ذكية من المتجر" width="1200" height="780"></picture>
+        </div>
+        <span class="hero__chip hero__chip--a">
+          <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-shield"></use></svg>
+          <span data-i18n="trust.warranty">ضمان رسمي</span>
+        </span>
+        <span class="hero__chip hero__chip--b">
+          <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-cash"></use></svg>
+          <span data-i18n="trust.cod">دفع عند الاستلام</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <section class="trust">
+    <div class="wrap">
+      <div class="trust__grid">
+        <div class="trust__item">
+          <span class="trust__icon"><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-truck"></use></svg></span>
+          <div><strong data-i18n="trust.ship">شحن سريع</strong><span data-i18n="trust.shipSub">توصيل 2–4 أيام</span></div>
+        </div>
+        <div class="trust__item">
+          <span class="trust__icon"><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-shield"></use></svg></span>
+          <div><strong data-i18n="trust.warranty">ضمان رسمي</strong><span data-i18n="trust.warrantySub">سنة ضمان الوكيل</span></div>
+        </div>
+        <div class="trust__item">
+          <span class="trust__icon"><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-return"></use></svg></span>
+          <div><strong data-i18n="trust.returns">إرجاع 14 يوم</strong><span data-i18n="trust.returnsSub">استرجاع مجاني</span></div>
+        </div>
+        <div class="trust__item">
+          <span class="trust__icon"><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-cash"></use></svg></span>
+          <div><strong data-i18n="trust.cod">دفع عند الاستلام</strong><span data-i18n="trust.codSub">أو بالبطاقة</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="categories">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow" data-i18n="nav.shop">المتجر</span>
+          <h2 data-i18n="cats.title">تسوّق حسب القسم</h2>
+          <p data-i18n="cats.sub">خمسة أقسام تغطي احتياجاتك التقنية اليومية.</p>
+        </div>
+        <a class="link-arrow" href="shop.html">
+          <span data-i18n="viewAll">عرض الكل</span>
+          <svg class="icon icon--flip" aria-hidden="true"><use href="assets/img/icons.svg#i-chevron"></use></svg>
+        </a>
+      </div>
+      <div class="cat-grid" id="cat-grid"></div>
+    </div>
+  </section>
+
+  <section class="section section--flush">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow" data-i18n="featured.eyebrow">مختار ليك</span>
+          <h2 data-i18n="featured.title">الأكثر مبيعاً</h2>
+          <p data-i18n="featured.sub">المنتجات اللي العملاء بيرجعوا ليها تاني.</p>
+        </div>
+        <a class="link-arrow" href="shop.html?sort=rating">
+          <span data-i18n="viewAll">عرض الكل</span>
+          <svg class="icon icon--flip" aria-hidden="true"><use href="assets/img/icons.svg#i-chevron"></use></svg>
+        </a>
+      </div>
+      <div class="product-grid" id="featured-grid"></div>
+    </div>
+  </section>
+
+  <section class="section section--flush">
+    <div class="wrap">
+      <div class="promo">
+        <div>
+          <span class="promo__badge">
+            <svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="assets/img/icons.svg#i-bolt"></use></svg>
+            <span data-i18n="promo.badge">عرض الأسبوع</span>
+          </span>
+          <h2 data-i18n="promo.title">خصم حتى 15% على السماعات</h2>
+          <p data-i18n="promo.sub">عزل ضوضاء وصوت نقي وبطارية تكفي اليوم كله.</p>
+          <div class="promo__actions">
+            <a class="btn btn--light" href="shop.html?cat=audio" data-i18n="promo.cta">شوف السماعات</a>
+          </div>
+        </div>
+        <div class="promo__art">
+          <img src="assets/img/sony-wh1000xm5-1.jpg" alt="" width="1000" height="750" loading="lazy">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--flush">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow" data-i18n="new.eyebrow">أحدث الإصدارات</span>
+          <h2 data-i18n="new.title">وصل حديثاً</h2>
+          <p data-i18n="new.sub">أحدث الإصدارات اللي نزلت المتجر الشهر ده.</p>
+        </div>
+        <a class="link-arrow" href="shop.html">
+          <span data-i18n="viewAll">عرض الكل</span>
+          <svg class="icon icon--flip" aria-hidden="true"><use href="assets/img/icons.svg#i-chevron"></use></svg>
+        </a>
+      </div>
+      <div class="product-grid" id="new-grid"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="index.html" aria-label="Shop Pro">
+          <span class="brand__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/icons.svg#i-bolt"></use></svg></span>
+          <span class="brand__text">
+            <span class="brand__name">Shop Pro</span>
+            <span class="brand__tag" data-i18n="brand.tag">Shop Smart</span>
+          </span>
+        </a>
+        <p data-i18n="footer.about">متجر إلكتروني مبني بـ Node.js و Express و SQLite.</p>
+      </div>
+      <div>
+        <h3 data-i18n="footer.links">روابط</h3>
+        <ul>
+          <li><a href="index.html" data-i18n="nav.home">الرئيسية</a></li>
+          <li><a href="shop.html" data-i18n="nav.shop">المتجر</a></li>
+          <li><a href="about.html" data-i18n="nav.about">من إحنا</a></li>
+          <li><a href="contact.html" data-i18n="nav.contact">اتصل بنا</a></li>
+          <li><a href="track.html" data-i18n="nav.track">متابعة طلبك</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 data-i18n="footer.help">المساعدة</h3>
+        <ul>
+          <li><a href="contact.html#faq" data-i18n="footer.faq">الأسئلة الشائعة</a></li>
+          <li><a href="contact.html" data-i18n="footer.shipping">الشحن والتوصيل</a></li>
+          <li><a href="contact.html" data-i18n="footer.returns">سياسة الإرجاع</a></li>
+          <li><a href="admin/" data-i18n="footer.admin">لوحة التحكم</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 data-i18n="footer.contact">تواصل</h3>
+        <ul class="footer-contact">
+          <li><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-phone"></use></svg><span class="num" dir="ltr">010 1234 5678</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-mail"></use></svg><span dir="ltr">hello@shoppro.example</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-pin"></use></svg><span data-i18n="contact.address">القاهرة، مصر</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Shop Pro — <span data-i18n="footer.rights">كل الحقوق محفوظة</span></span>
+    </div>
+    <div class="footer-credit">
+      <span class="footer-credit__made"><span data-i18n="credit.made">صُنع بواسطة</span> <strong>Eng. Mohamed Hatem Elshaprawy</strong></span>
+      <span class="footer-credit__links">
+        <a class="footer-credit__link" href="https://wa.me/201064543543" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="assets/img/icons.svg#i-phone"></use></svg>
+          <span data-i18n="credit.whatsapp">واتساب</span>
+        </a>
+        <a class="footer-credit__link" href="https://www.instagram.com/mo7amed_hatem7" target="_blank" rel="noopener" data-i18n="credit.instagram">إنستجرام</a>
+        <a class="footer-credit__link" href="https://www.facebook.com/mohamed.hatem.elshaprawy" target="_blank" rel="noopener" data-i18n="credit.facebook">فيسبوك</a>
+      </span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/i18n.js" defer></script>
+<script src="assets/js/store.js" defer></script>
+<script src="assets/js/pages.js" defer></script>
+</body>
+</html>

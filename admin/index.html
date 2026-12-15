@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Pro — Admin</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<section class="login-screen" id="login-screen">
+  <form class="login-card" id="login-form">
+    <div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/img/icons.svg#i-bolt" style="color:#2f6bff"></use></svg></div>
+    <h1>Shop Pro — Admin</h1>
+    <p>Sign in to manage orders and stock.</p>
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" value="admin" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button type="submit" style="width:100%">Sign in</button>
+    <p class="error" id="login-error" hidden></p>
+    <p class="hint">Default credentials are <b>admin</b> / <b>shoppro2026</b>. Override them with the ADMIN_USER and ADMIN_PASS environment variables.</p>
+  </form>
+</section>
+
+<div id="dashboard" hidden>
+  <div class="wrap">
+    <div class="topbar">
+      <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/img/icons.svg#i-bolt" style="color:#2f6bff"></use></svg></span>
+      <h1>Shop Pro — Admin</h1>
+      <div class="spacer"></div>
+      <span class="who" id="who"></span>
+      <a class="who" href="/" target="_blank" rel="noopener">View store</a>
+      <button class="ghost small" type="button" id="logout">Sign out</button>
+    </div>
+
+    <main>
+      <div class="stats" id="stats"></div>
+
+      <section class="card">
+        <header>
+          <h2>Orders</h2>
+          <span class="spacer"></span>
+          <span class="count" id="orders-count"></span>
+        </header>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Placed</th><th>Status</th></tr>
+            </thead>
+            <tbody id="orders-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <header>
+          <h2>Products &amp; stock</h2>
+          <span class="spacer"></span>
+          <span class="count">Edit stock or price, then Save</span>
+        </header>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Product</th><th>Category</th><th>Price (EGP)</th><th>Stock</th><th></th></tr>
+            </thead>
+            <tbody id="products-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>window.onerror=function(m,s,l){document.title="ADMINERR: "+m+" @"+s+":"+l;};</script><script src="admin.js"></script>
+</body>
+</html>
