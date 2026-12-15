@@ -108,3 +108,28 @@ td.strong { color: var(--ink); font-weight: 600; }
 .wa-tag--pending{background:rgba(255,200,97,.16);color:#ffc861;border:1px solid rgba(255,200,97,.42)}
 .wa-tag--sent{background:rgba(37,211,102,.14);color:#25d366;border:1px solid rgba(37,211,102,.38)}
 .wa-btn{font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;background:#25d366;color:#05240f;text-decoration:none;white-space:nowrap}
+
+/* ---- product form, thumbnails and row actions (added with admin CRUD) ---- */
+textarea {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--ink);
+  border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 13.5px; resize: vertical;
+}
+textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(47,107,255,.16); }
+.add-form { padding: 18px 20px 20px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.form-grid label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.form-grid label.wide { grid-column: 1 / -1; }
+.form-grid input, .form-grid select { margin-top: 6px; width: 100%; }
+.form-grid input[type="file"] { padding: 9px 10px; background: var(--surface-2); border: 1px dashed var(--line-2); border-radius: 10px; color: var(--muted); font-size: 12.5px; }
+.form-actions { display: flex; align-items: center; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
+.form-actions .spacer { flex: 1 1 auto; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.preview { width: 76px; height: 57px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); background: var(--surface-2); }
+.preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-cell { width: 64px; }
+.thumb { width: 52px; height: 39px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-2); display: block; background: var(--surface-2); }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button.danger { background: rgba(255,77,109,.16); border-color: rgba(255,77,109,.42); color: #ff8fa3; }
+button.danger-text { color: #ff8fa3; border-color: rgba(255,77,109,.32); }
+.status-select { margin-top: 6px; width: 118px; padding: 5px 8px; font-size: 12.5px; }
+@media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }

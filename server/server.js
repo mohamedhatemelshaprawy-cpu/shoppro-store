@@ -349,15 +349,31 @@ app.get('/api/admin/orders', requireAdmin, wrap(async (req, res) => {
   res.json({ count: orders.rows.length, orders: orders.rows });
 }));
 
+async function restoreStock(orderId, direction) {
+  const items = await query('SELECT product_id, qty FROM order_items WHERE order_id = $1', [orderId]);
+  for (const it of items.rows) {
+    if (direction === 'back') {
+      await query('UPDATE products SET stock = stock + $1 WHERE id = $2', [it.qty, it.product_id]);
+    } else {
+      await query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2', [it.qty, it.product_id]);
+    }
+  }
+}
+
 app.patch('/api/admin/orders/:id', requireAdmin, wrap(async (req, res) => {
   const body = req.body || {};
   const id = Number(req.params.id);
+  const current = await query('SELECT id, status FROM orders WHERE id = $1', [id]);
+  if (!current.rows.length) return res.status(404).json({ error: 'Order not found' });
+  const previous = current.rows[0].status;
   const sets = [];
   const params = [];
+  let nextStatus = previous;
   if (body.status !== undefined) {
     const allowed = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
     const status = String(body.status);
     if (!allowed.includes(status)) return res.status(400).json({ error: 'Unknown status' });
+    nextStatus = status;
     params.push(status);
     sets.push('status = $' + params.length);
   }
@@ -369,20 +385,133 @@ app.patch('/api/admin/orders/:id', requireAdmin, wrap(async (req, res) => {
   params.push(id);
   const out = await query('UPDATE orders SET ' + sets.join(', ') + ' WHERE id = $' + params.length + ' RETURNING id, status, wa_sent', params);
   if (!out.rows.length) return res.status(404).json({ error: 'Order not found' });
-  res.json({ ok: true, id, status: out.rows[0].status, wa_sent: out.rows[0].wa_sent });
+  if (nextStatus !== previous) {
+    if (nextStatus === 'cancelled') await restoreStock(id, 'back');
+    else if (previous === 'cancelled') await restoreStock(id, 'out');
+  }
+  res.json({ ok: true, id, status: out.rows[0].status, wa_sent: out.rows[0].wa_sent, stockRestored: nextStatus === 'cancelled' && previous !== 'cancelled' });
+}));
+
+app.delete('/api/admin/orders/:id', requireAdmin, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const current = await query('SELECT id, status FROM orders WHERE id = $1', [id]);
+  if (!current.rows.length) return res.status(404).json({ error: 'Order not found' });
+  const status = current.rows[0].status;
+  const givesStockBack = status !== 'cancelled' && status !== 'shipped' && status !== 'delivered';
+  await query('DELETE FROM order_items WHERE order_id = $1', [id]);
+  await query('DELETE FROM orders WHERE id = $1', [id]);
+  if (givesStockBack) await restoreStock(id, 'back');
+  res.json({ ok: true, id, stockRestored: givesStockBack });
 }));
 
 app.get('/api/admin/products', requireAdmin, wrap(async (req, res) => {
   res.json({ products: await productsAll() });
 }));
 
+function slugId(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+function parseImage(value) {
+  if (!value || typeof value !== 'string') return null;
+  const m = value.match(/^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m) return null;
+  const bytes = Buffer.from(m[2], 'base64');
+  return { mime: m[1], data: bytes.toString('base64'), bytes: bytes.length };
+}
+
+app.get('/api/img/:id', wrap(async (req, res) => {
+  const { rows } = await query('SELECT image_data, image_mime FROM products WHERE id = $1', [req.params.id]);
+  if (!rows.length || !rows[0].image_data) return res.status(404).json({ error: 'No image for this product' });
+  res.setHeader('Content-Type', rows[0].image_mime || 'image/jpeg');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.send(Buffer.from(rows[0].image_data, 'base64'));
+}));
+
+app.post('/api/admin/products', requireAdmin, wrap(async (req, res) => {
+  const body = req.body || {};
+  const nameEn = String(body.name_en || body.name || '').trim();
+  const nameAr = String(body.name_ar || body.name || nameEn).trim();
+  const brand = String(body.brand || '').trim();
+  const category = String(body.category || '').trim();
+  const price = Math.max(0, parseInt(body.price, 10) || 0);
+  const stock = Math.max(0, parseInt(body.stock, 10) || 0);
+  if (nameEn.length < 2) return res.status(400).json({ error: 'Product name is required' });
+  if (!brand) return res.status(400).json({ error: 'Brand is required' });
+  if (!category) return res.status(400).json({ error: 'Category is required' });
+  if (!price) return res.status(400).json({ error: 'Price must be greater than zero' });
+  const cats = await query('SELECT id FROM categories');
+  if (!cats.rows.some((c) => c.id === category)) return res.status(400).json({ error: 'Unknown category' });
+
+  const image = parseImage(body.image);
+  if (body.image && !image) return res.status(400).json({ error: 'Image must be a PNG, JPEG, WebP or GIF file' });
+  if (image && image.bytes > 3 * 1024 * 1024) return res.status(413).json({ error: 'Image must be under 3 MB' });
+
+  let id = slugId(nameEn) || 'product';
+  const taken = new Set((await query('SELECT id FROM products')).rows.map((r) => r.id));
+  if (taken.has(id)) {
+    let n = 2;
+    while (taken.has(id + '-' + n)) n += 1;
+    id = id + '-' + n;
+  }
+
+  const images = image ? ['/api/img/' + id + '?v=' + Date.now()] : ['assets/img/hero.svg'];
+  await query(
+    `INSERT INTO products
+      (id, category, brand, name_ar, name_en, tagline_ar, tagline_en, desc_ar, desc_en, price,
+       compare_at, rating, reviews, stock, badge_type, badge_ar, badge_en, colors, variants, specs, images,
+       image_data, image_mime)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL,0,0,$11,NULL,NULL,NULL,'[]','[]','[]',$12,$13,$14)`,
+    [id, category, brand, nameAr, nameEn,
+      String(body.tagline_ar || ''), String(body.tagline_en || ''),
+      String(body.desc_ar || ''), String(body.desc_en || ''),
+      price, stock, JSON.stringify(images),
+      image ? image.data : null, image ? image.mime : null]
+  );
+  res.status(201).json({ ok: true, product: await productOne(id) });
+}));
+
+app.delete('/api/admin/products/:id', requireAdmin, wrap(async (req, res) => {
+  const out = await query('DELETE FROM products WHERE id = $1 RETURNING id', [req.params.id]);
+  if (!out.rows.length) return res.status(404).json({ error: 'Product not found' });
+  res.json({ ok: true, id: out.rows[0].id });
+}));
+
 app.patch('/api/admin/products/:id', requireAdmin, wrap(async (req, res) => {
   const body = req.body || {};
   const product = await productOne(req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
-  const stock = body.stock === undefined ? product.stock : Math.max(0, parseInt(body.stock, 10) || 0);
-  const price = body.price === undefined ? product.price : Math.max(0, parseInt(body.price, 10) || 0);
-  await query('UPDATE products SET stock = $1, price = $2 WHERE id = $3', [stock, price, req.params.id]);
+  const sets = [];
+  const params = [];
+  const put = (column, value) => { params.push(value); sets.push(column + ' = $' + params.length); };
+
+  if (body.stock !== undefined) put('stock', Math.max(0, parseInt(body.stock, 10) || 0));
+  if (body.price !== undefined) put('price', Math.max(0, parseInt(body.price, 10) || 0));
+  if (body.name_en !== undefined && String(body.name_en).trim()) put('name_en', String(body.name_en).trim());
+  if (body.name_ar !== undefined && String(body.name_ar).trim()) put('name_ar', String(body.name_ar).trim());
+  if (body.brand !== undefined && String(body.brand).trim()) put('brand', String(body.brand).trim());
+  if (body.category !== undefined && String(body.category).trim()) put('category', String(body.category).trim());
+  if (body.tagline_ar !== undefined) put('tagline_ar', String(body.tagline_ar));
+  if (body.tagline_en !== undefined) put('tagline_en', String(body.tagline_en));
+  if (body.desc_ar !== undefined) put('desc_ar', String(body.desc_ar));
+  if (body.desc_en !== undefined) put('desc_en', String(body.desc_en));
+
+  if (body.image) {
+    const image = parseImage(body.image);
+    if (!image) return res.status(400).json({ error: 'Image must be a PNG, JPEG, WebP or GIF file' });
+    if (image.bytes > 3 * 1024 * 1024) return res.status(413).json({ error: 'Image must be under 3 MB' });
+    put('image_data', image.data);
+    put('image_mime', image.mime);
+    put('images', JSON.stringify(['/api/img/' + req.params.id + '?v=' + Date.now()]));
+  }
+
+  if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
+  params.push(req.params.id);
+  await query('UPDATE products SET ' + sets.join(', ') + ' WHERE id = $' + params.length, params);
   res.json({ ok: true, product: await productOne(req.params.id) });
 }));
 

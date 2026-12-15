@@ -84,8 +84,13 @@ async function migrate() {
       colors      TEXT DEFAULT '[]',
       variants    TEXT DEFAULT '[]',
       specs       TEXT DEFAULT '[]',
-      images      TEXT DEFAULT '[]'
+      images      TEXT DEFAULT '[]',
+      image_data  TEXT,
+      image_mime  TEXT
     );
+
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS image_data TEXT;
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS image_mime TEXT;
 
     CREATE TABLE IF NOT EXISTS orders (
       id          SERIAL PRIMARY KEY,
@@ -195,7 +200,8 @@ function rowToProduct(row) {
     colors: JSON.parse(row.colors || '[]'),
     variants: JSON.parse(row.variants || '[]'),
     specs: JSON.parse(row.specs || '[]'),
-    images: JSON.parse(row.images || '[]')
+    images: JSON.parse(row.images || '[]'),
+    hasImage: !!row.image_data
   };
 }
 
