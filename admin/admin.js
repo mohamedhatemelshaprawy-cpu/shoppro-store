@@ -47,6 +47,29 @@
     loadProducts();
   }
 
+  function waLink(o) {
+    var lines = ['طلب جديد من متجر Shop Pro'];
+    lines.push('رقم الطلب: ' + o.reference);
+    lines.push('الاسم: ' + o.name);
+    lines.push('الموبايل: ' + o.phone);
+    if (o.city) lines.push('المحافظة: ' + o.city);
+    if (o.address) lines.push('العنوان: ' + o.address);
+    if (o.items && o.items.length) {
+      lines.push('المنتجات: ' + o.items.map(function (i) { return (i.name_ar || i.name_en || i.product_id) + ' × ' + i.qty; }).join('، '));
+    }
+    lines.push('الإجمالي: ' + Number(o.total).toLocaleString('en-US') + ' ج.م');
+    lines.push('الدفع: ' + (o.payment === 'card' ? 'بطاقة' : 'الدفع عند الاستلام'));
+    return 'https://wa.me/201064543543?text=' + encodeURIComponent(lines.join('\n'));
+  }
+
+  function waCell(o) {
+    var tag = o.wa_sent
+      ? '<span class="wa-tag wa-tag--sent">Sent</span>'
+      : '<span class="wa-tag wa-tag--pending">Not sent yet</span>';
+    return '<div class="wa-row">' + tag +
+      '<a class="wa-btn" data-wa="' + o.id + '" target="_blank" rel="noopener" href="' + waLink(o) + '">Send on WhatsApp</a></div>';
+  }
+
   function loadOrders() {
     api('/api/admin/orders').then(function (data) {
       $('#orders-count').textContent = data.count + ' total';
@@ -65,14 +88,14 @@
             '<div class="muted">' + (o.city || '') + '</div></td>' +
           '<td class="items">' + items + '</td>' +
           '<td class="strong num">' + money(o.total) + '</td>' +
-          '<td>' + (o.payment === 'card' ? 'Card (demo)' : 'Cash on delivery') + '</td>' +
+          '<td>' + (o.payment === 'card' ? 'Card' : 'Cash on delivery') + '</td>' +
           '<td class="muted">' + new Date(o.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) + '</td>' +
           '<td><span class="pill ' + o.status + '">' + o.status + '</span><br>' +
             '<select data-order="' + o.id + '" style="margin-top:6px;width:120px;padding:5px 8px;font-size:12.5px">' +
-              ['new', 'processing', 'shipped', 'delivered', 'cancelled'].map(function (s) {
+              ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'].map(function (s) {
                 return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + s + '</option>';
               }).join('') +
-            '</select></td>' +
+            '</select>' + waCell(o) + '</td>' +
         '</tr>';
       }).join('');
     }).catch(function (err) { toast(err.message); });
@@ -128,6 +151,15 @@
       loadOrders();
       loadAll();
     }).catch(function (err) { toast(err.message); });
+  });
+
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('[data-wa]');
+    if (!link) return;
+    api('/api/admin/orders/' + link.getAttribute('data-wa'), {
+      method: 'PATCH',
+      body: JSON.stringify({ wa_sent: true })
+    }).then(function () { setTimeout(loadOrders, 400); }).catch(function (err) { toast(err.message); });
   });
 
   document.addEventListener('click', function (event) {

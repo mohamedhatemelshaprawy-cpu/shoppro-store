@@ -261,13 +261,26 @@ app.get('/api/admin/orders', requireAdmin, wrap(async (req, res) => {
 }));
 
 app.patch('/api/admin/orders/:id', requireAdmin, wrap(async (req, res) => {
-  const allowed = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
-  const status = String((req.body || {}).status || '');
-  if (!allowed.includes(status)) return res.status(400).json({ error: 'Unknown status' });
-  const out = await query('UPDATE orders SET status = $1 WHERE id = $2 RETURNING id',
-    [status, Number(req.params.id)]);
+  const body = req.body || {};
+  const id = Number(req.params.id);
+  const sets = [];
+  const params = [];
+  if (body.status !== undefined) {
+    const allowed = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+    const status = String(body.status);
+    if (!allowed.includes(status)) return res.status(400).json({ error: 'Unknown status' });
+    params.push(status);
+    sets.push('status = $' + params.length);
+  }
+  if (body.wa_sent !== undefined) {
+    params.push(!!body.wa_sent);
+    sets.push('wa_sent = $' + params.length);
+  }
+  if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
+  params.push(id);
+  const out = await query('UPDATE orders SET ' + sets.join(', ') + ' WHERE id = $' + params.length + ' RETURNING id, status, wa_sent', params);
   if (!out.rows.length) return res.status(404).json({ error: 'Order not found' });
-  res.json({ ok: true, id: Number(req.params.id), status });
+  res.json({ ok: true, id, status: out.rows[0].status, wa_sent: out.rows[0].wa_sent });
 }));
 
 app.get('/api/admin/products', requireAdmin, wrap(async (req, res) => {

@@ -86,6 +86,7 @@ async function migrate() {
       shipping    INTEGER NOT NULL,
       total       INTEGER NOT NULL,
       status      TEXT NOT NULL DEFAULT 'new',
+      wa_sent     BOOLEAN NOT NULL DEFAULT FALSE,
       created_at  TIMESTAMPTZ NOT NULL
     );
 
@@ -101,6 +102,8 @@ async function migrate() {
       unit_price  INTEGER NOT NULL,
       line_total  INTEGER NOT NULL
     );
+
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS wa_sent BOOLEAN NOT NULL DEFAULT FALSE;
 
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
     CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
