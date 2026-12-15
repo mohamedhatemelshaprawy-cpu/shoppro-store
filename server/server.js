@@ -12,13 +12,14 @@ const app = express();
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'shoppro2026';
+const ADMIN_PASS = process.env.ADMIN_PASS || '';   // set it in the environment; there is no default
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(24).toString('hex');
 const NTFY_TOPIC = process.env.NTFY_TOPIC || '';      // push topic for new-order alerts (ntfy.sh)
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 const FREE_SHIPPING_OVER = 5000;
 const FLAT_SHIPPING = 75;
 
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '256kb' }));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -249,11 +250,63 @@ app.get('/api/orders/:reference', wrap(async (req, res) => {
 }));
 
 /* ------------------------------------------------------------------- admin */
-app.post('/api/admin/login', (req, res) => {
-  const { username, password } = req.body || {};
-  if (username !== ADMIN_USER || password !== ADMIN_PASS) {
-    return res.status(401).json({ error: 'Wrong username or password' });
+/* A six-digit password on a public URL is guessable, so failures are counted per IP:
+   MAX_FAILS inside WINDOW_MS locks that IP for LOCK_MS. In-memory is enough for one instance. */
+const MAX_FAILS = 3;
+const WINDOW_MS = 15 * 60 * 1000;
+const LOCK_MS = 15 * 60 * 1000;
+const attempts = new Map();
+
+function clientIp(req) {
+  return (req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+}
+
+function lockState(ip) {
+  const rec = attempts.get(ip);
+  if (!rec) return { locked: false, fails: 0 };
+  if (rec.blockedUntil && rec.blockedUntil > Date.now()) {
+    return { locked: true, until: rec.blockedUntil, fails: rec.fails };
   }
+  if (rec.blockedUntil && rec.blockedUntil <= Date.now()) {
+    attempts.delete(ip);
+    return { locked: false, fails: 0 };
+  }
+  if (Date.now() - rec.firstAt > WINDOW_MS) {
+    attempts.delete(ip);
+    return { locked: false, fails: 0 };
+  }
+  return { locked: false, fails: rec.fails };
+}
+
+function recordFailure(ip) {
+  const rec = attempts.get(ip);
+  const now = Date.now();
+  if (!rec || now - rec.firstAt > WINDOW_MS) {
+    attempts.set(ip, { fails: 1, firstAt: now, blockedUntil: 0 });
+    return 1;
+  }
+  rec.fails += 1;
+  if (rec.fails >= MAX_FAILS) rec.blockedUntil = now + LOCK_MS;
+  return rec.fails;
+}
+
+app.post('/api/admin/login', (req, res) => {
+  const ip = clientIp(req);
+  const state = lockState(ip);
+  if (state.locked) {
+    const mins = Math.max(1, Math.ceil((state.until - Date.now()) / 60000));
+    return res.status(429).json({ error: `Too many attempts. Try again in ${mins} minute(s).` });
+  }
+  if (!ADMIN_PASS) return res.status(503).json({ error: 'Admin password is not configured on the server' });
+  const password = String((req.body || {}).password || '');
+  if (password !== ADMIN_PASS) {
+    const fails = recordFailure(ip);
+    const left = Math.max(0, MAX_FAILS - fails);
+    return res.status(401).json({
+      error: left > 0 ? `Wrong password. ${left} attempt(s) left before a 15 minute lock.` : 'Too many attempts. Locked for 15 minutes.'
+    });
+  }
+  attempts.delete(ip);
   const payload = String(Date.now() + 1000 * 60 * 60 * 8);
   const token = encodeURIComponent(`${payload}.${sign(payload)}`);
   res.setHeader('Set-Cookie', `sp_admin=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 8}`);
@@ -344,7 +397,8 @@ async function start() {
   await init();
   app.listen(PORT, () => {
     console.log(`Shop Pro running on http://localhost:${PORT}`);
-    console.log(`Admin dashboard: http://localhost:${PORT}/admin  (user: ${ADMIN_USER})`);
+    console.log(`Admin dashboard: http://localhost:${PORT}/admin`);
+    if (!ADMIN_PASS) console.warn('[admin] ADMIN_PASS is not set — admin sign-in is disabled');
     console.log(`Storage: ${USE_MEMORY ? 'in-memory Postgres (dev)' : 'Postgres'}`);
     console.log(`Order alerts: ${NTFY_TOPIC ? 'ntfy topic ' + NTFY_TOPIC : 'off (set NTFY_TOPIC)'}`);
   });

@@ -30,7 +30,7 @@
     $('#login-screen').hidden = signedIn;
     $('#dashboard').hidden = !signedIn;
     if (!signedIn) return;
-    $('#who').textContent = user ? 'Signed in as ' + user : '';
+    $('#who').textContent = user ? 'Signed in' : '';
     loadAll();
   }
 
@@ -124,10 +124,7 @@
     error.hidden = true;
     api('/api/admin/login', {
       method: 'POST',
-      body: JSON.stringify({
-        username: $('#username').value,
-        password: $('#password').value
-      })
+      body: JSON.stringify({ password: $('#password').value })
     }).then(function (res) {
       showDashboard(true, res.user);
     }).catch(function (err) {

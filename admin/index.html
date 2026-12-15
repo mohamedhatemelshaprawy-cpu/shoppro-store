@@ -14,18 +14,14 @@
   <form class="login-card" id="login-form">
     <div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/img/icons.svg#i-bolt" style="color:#2f6bff"></use></svg></div>
     <h1>Shop Pro — Admin</h1>
-    <p>Sign in to manage orders and stock.</p>
-    <div class="field">
-      <label for="username">Username</label>
-      <input id="username" name="username" type="text" autocomplete="username" value="admin" required>
-    </div>
+    <p>Enter the admin password to manage orders and stock.</p>
     <div class="field">
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
     </div>
     <button type="submit" style="width:100%">Sign in</button>
     <p class="error" id="login-error" hidden></p>
-    <p class="hint">Default credentials are <b>admin</b> / <b>shoppro2026</b>. Override them with the ADMIN_USER and ADMIN_PASS environment variables.</p>
+    <p class="hint">The password is checked on the server and is never stored in this page.</p>
   </form>
 </section>
 
