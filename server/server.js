@@ -3,6 +3,7 @@
    Data lives in Postgres (DATABASE_URL); local dev without it uses in-memory Postgres. */
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
@@ -386,11 +387,30 @@ app.patch('/api/admin/products/:id', requireAdmin, wrap(async (req, res) => {
 }));
 
 /* ------------------------------------------------------------------- static */
-app.use('/admin', express.static(path.join(__dirname, '..', 'admin'), { extensions: ['html'] }));
-app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'], maxAge: '1h' }));
+/* Static roots differ between hosts (plain Node, container, serverless bundle),
+   so resolve them from a list of candidates or an explicit env override. */
+function resolveDir(envKey, name) {
+  if (process.env[envKey] && fs.existsSync(process.env[envKey])) return process.env[envKey];
+  const candidates = [
+    path.join(__dirname, '..', name),
+    path.join(process.cwd(), name),
+    path.join(process.cwd(), '..', name),
+    path.join(__dirname, '..', '..', name)
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(dir)) return dir;
+  }
+  return candidates[0];
+}
+
+const PUBLIC_DIR = resolveDir('PUBLIC_DIR', 'public');
+const ADMIN_DIR = resolveDir('ADMIN_DIR', 'admin');
+
+app.use('/admin', express.static(ADMIN_DIR, { extensions: ['html'] }));
+app.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: '1h' }));
 
 app.use((req, res) => {
-  res.status(404).sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+  res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
 async function start() {
