@@ -1,3 +1,13 @@
+---
+title: Shop Pro
+emoji: 🛍️
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Shop Pro — متجر إلكتروني كامل (عربي / إنجليزي)
 
 متجر إلكتروني للأجهزة التقنية مبني بـ **Node.js + Express + SQLite** في الخلفية، وواجهة **HTML / CSS / JavaScript** بسيطة من غير أي build step. الواجهة عربية وإنجليزي مع زرار تبديل بيقلب الاتجاه من RTL لـ LTR، وكل نص في الموقع موجود في ملف ترجمة واحد.
