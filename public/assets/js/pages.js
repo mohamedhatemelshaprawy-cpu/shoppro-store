@@ -557,35 +557,10 @@
         SP.api.createOrder(payload).then(function (res) {
           SP.cart.clear();
           showSuccess(res.reference, true, waOrder);
-        }).catch(function () {
-          // static build: no server here, so record the order in this browser and
-          // let the admin dashboard on the same device pick it up
-          var ref = 'SP-' + Date.now().toString().slice(-6);
-          try {
-            var KEY = 'shoppro.admin.v1';
-            var st = JSON.parse(localStorage.getItem(KEY) || 'null') || { session: null, orders: [], products: {} };
-            if (!Array.isArray(st.orders)) st.orders = [];
-            if (!st.products) st.products = {};
-            var nextId = st.orders.reduce(function (m, o) { return Math.max(m, Number(o.id) || 0); }, 0) + 1;
-            st.orders.push({
-              id: nextId,
-              reference: ref,
-              name: data.name.trim(),
-              phone: data.phone.replace(/[\s-]/g, ''),
-              city: data.city,
-              address: data.address.trim(),
-              items: lines.map(function (l) {
-                return { product_id: l.product.id, name_ar: l.product.name.ar, name_en: l.product.name.en, qty: l.item.qty, price: l.product.price };
-              }),
-              total: SP.cart.totals(lines, 0).total,
-              payment: data.payment,
-              status: 'new',
-              created_at: new Date().toISOString()
-            });
-            localStorage.setItem(KEY, JSON.stringify(st));
-          } catch (e) {}
-          SP.cart.clear();
-          showSuccess(ref, false, waOrder);
+        }).catch(function (err) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = SP.t('co.place');
+          showFailure(err && err.message, waOrder);
         });
       });
     }
@@ -605,6 +580,29 @@
       if (order.total != null) lines.push('الإجمالي: ' + Number(order.total).toLocaleString('en-US') + ' ج.م');
       lines.push('الدفع: ' + (order.payment === 'card' ? 'بطاقة' : 'الدفع عند الاستلام'));
       return 'https://wa.me/201064543543?text=' + encodeURIComponent(lines.join('\n'));
+    }
+
+    function showFailure(message, order) {
+      var box = document.getElementById('co-failure');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'co-failure';
+        box.className = 'empty';
+        box.setAttribute('role', 'alert');
+        box.style.textAlign = 'start';
+        box.style.margin = '0 0 18px';
+        var anchor = document.getElementById('checkout-form');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+        else if (document.querySelector('main')) document.querySelector('main').insertBefore(box, document.querySelector('main').firstChild);
+        else document.body.appendChild(box);
+      }
+      box.hidden = false;
+      box.innerHTML = '<h3>' + SP.t('co.failed.title') + '</h3>' +
+        '<p>' + SP.t('co.failed.sub') + '</p>' +
+        '<p class="muted" style="font-size:13px">' + SP.t('co.failed.cart') + '</p>' +
+        (message ? '<p class="muted" style="font-size:12px" dir="ltr">' + SP.esc(message) + '</p>' : '') +
+        '<a class="btn" style="background:#25d366;color:#05240f;border-color:#25d366" target="_blank" rel="noopener" href="' + waLink(order || {}) + '">' + SP.t('co.failed.wa') + '</a>';
+      if (box.scrollIntoView) box.scrollIntoView({ block: 'center' });
     }
 
     function showSuccess(reference, recorded, order) {
@@ -654,7 +652,12 @@
       setError('c-message', message.length < 10); if (message.length < 10) ok = false;
       if (!ok) return;
       var status = $('#contact-status');
+      var subject = form.elements.subject ? form.elements.subject.value.trim() : '';
+      var lines = ['رسالة من موقع Shop Pro', 'الاسم: ' + name, 'الإيميل: ' + email];
+      if (subject) lines.push('الموضوع: ' + subject);
+      lines.push('الرسالة: ' + message);
       if (status) { status.hidden = false; status.textContent = SP.t('contact.sent'); }
+      window.open('https://wa.me/201064543543?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
       form.reset();
     });
 

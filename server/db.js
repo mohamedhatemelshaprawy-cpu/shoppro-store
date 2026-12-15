@@ -8,7 +8,22 @@
 const fs = require('fs');
 const path = require('path');
 
-const SEED_PATH = path.join(__dirname, '..', 'public', 'data', 'products.json');
+const SEED_CANDIDATES = [
+  process.env.SEED_PATH,
+  path.join(__dirname, '..', 'public', 'data', 'products.json'),
+  path.join(__dirname, 'public', 'data', 'products.json'),
+  path.join(__dirname, '..', '..', 'public', 'data', 'products.json'),
+  path.join(process.cwd(), 'public', 'data', 'products.json')
+].filter(Boolean);
+
+function seedPath() {
+  for (const candidate of SEED_CANDIDATES) {
+    try {
+      if (fs.existsSync(candidate)) return candidate;
+    } catch (err) { /* keep looking */ }
+  }
+  return SEED_CANDIDATES[1];
+}
 const CONNECTION = process.env.DATABASE_URL || '';
 const USE_MEMORY = !CONNECTION;
 
@@ -114,12 +129,13 @@ async function seed() {
   const count = Number((await query('SELECT COUNT(*) AS n FROM products')).rows[0].n);
   if (count > 0) return;
 
-  const seedData = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
+  const seedData = JSON.parse(fs.readFileSync(seedPath(), 'utf8'));
   for (let i = 0; i < seedData.categories.length; i += 1) {
     const cat = seedData.categories[i];
     await query(
       `INSERT INTO categories (id, name_ar, name_en, icon, blurb_ar, blurb_en, position)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO NOTHING`,
       [cat.id, cat.name.ar, cat.name.en, cat.icon || '',
         cat.blurb ? cat.blurb.ar : '', cat.blurb ? cat.blurb.en : '', i]
     );
@@ -129,7 +145,8 @@ async function seed() {
       `INSERT INTO products
         (id, category, brand, name_ar, name_en, tagline_ar, tagline_en, desc_ar, desc_en, price,
          compare_at, rating, reviews, stock, badge_type, badge_ar, badge_en, colors, variants, specs, images)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+       ON CONFLICT (id) DO NOTHING`,
       [p.id, p.category, p.brand, p.name.ar, p.name.en, p.tagline.ar, p.tagline.en,
         p.description.ar, p.description.en, p.price, p.compareAt || null, p.rating, p.reviews,
         p.stock, p.badge ? p.badge.type : null, p.badge ? p.badge.ar : null, p.badge ? p.badge.en : null,
@@ -142,9 +159,16 @@ async function seed() {
 
 async function init() {
   if (pool) return pool;
-  pool = makePool();
-  await migrate();
-  await seed();
+  const candidate = makePool();
+  pool = candidate;
+  try {
+    await migrate();
+    await seed();
+  } catch (err) {
+    pool = null;
+    try { if (candidate && candidate.end) await candidate.end(); } catch (closeErr) { /* ignore */ }
+    throw err;
+  }
   return pool;
 }
 

@@ -11,7 +11,7 @@ function ensureDb() {
   return ready;
 }
 
-const proxy = serverless(app);
+const proxy = serverless(app, { binary: ['image/*', 'font/*', 'application/pdf', 'application/octet-stream'] });
 
 exports.handler = async (event, context) => {
   context.callbackWaitsForEmptyEventLoop = false;

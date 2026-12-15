@@ -17,17 +17,6 @@
   function statusColor(s) {
     return { new: '#5b8cff', confirmed: '#3ecf8e', shipped: '#ffc861', delivered: '#25d366', cancelled: '#ff6b7a' }[s] || '#8a93a8';
   }
-  function localOrder(ref, phone) {
-    try {
-      var st = JSON.parse(localStorage.getItem('shoppro.admin.v1') || 'null');
-      if (!st || !Array.isArray(st.orders)) return null;
-      for (var i = 0; i < st.orders.length; i++) {
-        var o = st.orders[i];
-        if (String(o.reference || '').toUpperCase() === ref && digits(o.phone) === phone) return o;
-      }
-    } catch (e) {}
-    return null;
-  }
   function note(html) {
     out.hidden = false;
     out.innerHTML = '<div class="form-card" style="margin-top:22px">' + html + '</div>';
@@ -71,7 +60,8 @@
       if (storedPhone && storedPhone !== phone) return finish(null, 'server');
       finish(order, 'server');
     }).catch(function () {
-      finish(localOrder(ref, phone), 'static');
+      btn.disabled = false; btn.textContent = t('track.submit');
+      note('<p style="color:#ffc861;margin:0">' + t('track.unreachable') + '</p>');
     });
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
