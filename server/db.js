@@ -1,29 +1,43 @@
-/* Shop Pro — SQLite schema and seed.
-   The catalogue lives in public/data/products.json; on first boot it is loaded
-   into SQLite. After that the database is the source of truth (admin edits
-   prices and stock there), and the JSON file stays the seed for a fresh clone. */
+/* Shop Pro — Postgres data layer.
+   The catalogue lives in public/data/products.json and is loaded on first boot.
+   After that the database is the source of truth (the admin edits prices and
+   stock there). Set DATABASE_URL to a Postgres connection string; in local dev
+   without DATABASE_URL the app uses an in-memory Postgres (pg-mem). */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'shoppro.db');
 const SEED_PATH = path.join(__dirname, '..', 'public', 'data', 'products.json');
+const CONNECTION = process.env.DATABASE_URL || '';
+const USE_MEMORY = !CONNECTION;
 
-function open() {
-  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-  const db = new Database(DB_PATH);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  migrate(db);
-  seed(db);
-  return db;
+let pool = null;
+
+function makePool() {
+  if (USE_MEMORY) {
+    // local dev / tests: real Postgres SQL over an in-memory engine
+    const { newDb } = require('pg-mem');
+    const mem = newDb();
+    const adapter = mem.adapters.createPg();
+    return new adapter.Pool();
+  }
+  const { Pool } = require('pg');
+  const needsSsl = !/localhost|127\.0\.0\.1/.test(CONNECTION);
+  return new Pool({
+    connectionString: CONNECTION,
+    ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+    max: 5,
+    idleTimeoutMillis: 30000
+  });
 }
 
-function migrate(db) {
-  db.exec(`
+async function query(text, params) {
+  return pool.query(text, params);
+}
+
+async function migrate() {
+  await query(`
     CREATE TABLE IF NOT EXISTS categories (
       id        TEXT PRIMARY KEY,
       name_ar   TEXT NOT NULL,
@@ -36,7 +50,7 @@ function migrate(db) {
 
     CREATE TABLE IF NOT EXISTS products (
       id          TEXT PRIMARY KEY,
-      category    TEXT NOT NULL REFERENCES categories(id),
+      category    TEXT NOT NULL,
       brand       TEXT NOT NULL,
       name_ar     TEXT NOT NULL,
       name_en     TEXT NOT NULL,
@@ -46,7 +60,7 @@ function migrate(db) {
       desc_en     TEXT,
       price       INTEGER NOT NULL,
       compare_at  INTEGER,
-      rating      REAL DEFAULT 0,
+      rating      DOUBLE PRECISION DEFAULT 0,
       reviews     INTEGER DEFAULT 0,
       stock       INTEGER DEFAULT 0,
       badge_type  TEXT,
@@ -59,33 +73,33 @@ function migrate(db) {
     );
 
     CREATE TABLE IF NOT EXISTS orders (
-      id         INTEGER PRIMARY KEY AUTOINCREMENT,
-      reference  TEXT NOT NULL UNIQUE,
-      name       TEXT NOT NULL,
-      phone      TEXT NOT NULL,
-      email      TEXT,
-      city       TEXT,
-      address    TEXT,
-      notes      TEXT,
-      payment    TEXT NOT NULL DEFAULT 'cod',
-      subtotal   INTEGER NOT NULL,
-      shipping   INTEGER NOT NULL,
-      total      INTEGER NOT NULL,
-      status     TEXT NOT NULL DEFAULT 'new',
-      created_at TEXT NOT NULL
+      id          SERIAL PRIMARY KEY,
+      reference   TEXT NOT NULL UNIQUE,
+      name        TEXT NOT NULL,
+      phone       TEXT NOT NULL,
+      email       TEXT,
+      city        TEXT,
+      address     TEXT,
+      notes       TEXT,
+      payment     TEXT NOT NULL DEFAULT 'cod',
+      subtotal    INTEGER NOT NULL,
+      shipping    INTEGER NOT NULL,
+      total       INTEGER NOT NULL,
+      status      TEXT NOT NULL DEFAULT 'new',
+      created_at  TIMESTAMPTZ NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS order_items (
-      id         INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-      product_id TEXT NOT NULL,
-      name_ar    TEXT,
-      name_en    TEXT,
-      color      TEXT,
-      variant    TEXT,
-      qty        INTEGER NOT NULL,
-      unit_price INTEGER NOT NULL,
-      line_total INTEGER NOT NULL
+      id          SERIAL PRIMARY KEY,
+      order_id    INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      product_id  TEXT NOT NULL,
+      name_ar     TEXT,
+      name_en     TEXT,
+      color       TEXT,
+      variant     TEXT,
+      qty         INTEGER NOT NULL,
+      unit_price  INTEGER NOT NULL,
+      line_total  INTEGER NOT NULL
     );
 
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
@@ -93,59 +107,47 @@ function migrate(db) {
   `);
 }
 
-function seed(db) {
-  const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
+async function seed() {
+  const count = Number((await query('SELECT COUNT(*) AS n FROM products')).rows[0].n);
   if (count > 0) return;
 
   const seedData = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
-  const insertCat = db.prepare(`INSERT INTO categories (id, name_ar, name_en, icon, blurb_ar, blurb_en, position)
-    VALUES (@id, @name_ar, @name_en, @icon, @blurb_ar, @blurb_en, @position)`);
-  const insertProduct = db.prepare(`INSERT INTO products
-    (id, category, brand, name_ar, name_en, tagline_ar, tagline_en, desc_ar, desc_en, price, compare_at,
-     rating, reviews, stock, badge_type, badge_ar, badge_en, colors, variants, specs, images)
-    VALUES (@id, @category, @brand, @name_ar, @name_en, @tagline_ar, @tagline_en, @desc_ar, @desc_en, @price, @compare_at,
-     @rating, @reviews, @stock, @badge_type, @badge_ar, @badge_en, @colors, @variants, @specs, @images)`);
-
-  const run = db.transaction(() => {
-    seedData.categories.forEach((cat, i) => {
-      insertCat.run({
-        id: cat.id,
-        name_ar: cat.name.ar,
-        name_en: cat.name.en,
-        icon: cat.icon,
-        blurb_ar: cat.blurb ? cat.blurb.ar : '',
-        blurb_en: cat.blurb ? cat.blurb.en : '',
-        position: i
-      });
-    });
-    seedData.products.forEach((p) => {
-      insertProduct.run({
-        id: p.id,
-        category: p.category,
-        brand: p.brand,
-        name_ar: p.name.ar,
-        name_en: p.name.en,
-        tagline_ar: p.tagline.ar,
-        tagline_en: p.tagline.en,
-        desc_ar: p.description.ar,
-        desc_en: p.description.en,
-        price: p.price,
-        compare_at: p.compareAt || null,
-        rating: p.rating,
-        reviews: p.reviews,
-        stock: p.stock,
-        badge_type: p.badge ? p.badge.type : null,
-        badge_ar: p.badge ? p.badge.ar : null,
-        badge_en: p.badge ? p.badge.en : null,
-        colors: JSON.stringify(p.colors || []),
-        variants: JSON.stringify(p.variants || []),
-        specs: JSON.stringify(p.specs || []),
-        images: JSON.stringify(p.images || [])
-      });
-    });
-  });
-  run();
+  for (let i = 0; i < seedData.categories.length; i += 1) {
+    const cat = seedData.categories[i];
+    await query(
+      `INSERT INTO categories (id, name_ar, name_en, icon, blurb_ar, blurb_en, position)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [cat.id, cat.name.ar, cat.name.en, cat.icon || '',
+        cat.blurb ? cat.blurb.ar : '', cat.blurb ? cat.blurb.en : '', i]
+    );
+  }
+  for (const p of seedData.products) {
+    await query(
+      `INSERT INTO products
+        (id, category, brand, name_ar, name_en, tagline_ar, tagline_en, desc_ar, desc_en, price,
+         compare_at, rating, reviews, stock, badge_type, badge_ar, badge_en, colors, variants, specs, images)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+      [p.id, p.category, p.brand, p.name.ar, p.name.en, p.tagline.ar, p.tagline.en,
+        p.description.ar, p.description.en, p.price, p.compareAt || null, p.rating, p.reviews,
+        p.stock, p.badge ? p.badge.type : null, p.badge ? p.badge.ar : null, p.badge ? p.badge.en : null,
+        JSON.stringify(p.colors || []), JSON.stringify(p.variants || []), JSON.stringify(p.specs || []),
+        JSON.stringify(p.images || [])]
+    );
+  }
   console.log(`[db] seeded ${seedData.products.length} products and ${seedData.categories.length} categories`);
+}
+
+async function init() {
+  if (pool) return pool;
+  pool = makePool();
+  await migrate();
+  await seed();
+  return pool;
+}
+
+function getPool() {
+  if (!pool) throw new Error('db.init() has not run');
+  return pool;
 }
 
 /* Row -> the JSON shape the front-end already uses. */
@@ -179,4 +181,4 @@ function rowToCategory(row) {
   };
 }
 
-module.exports = { open, rowToProduct, rowToCategory, DB_PATH };
+module.exports = { init, query, getPool, rowToProduct, rowToCategory, USE_MEMORY };

@@ -1,14 +1,14 @@
 /* Shop Pro — Express server: storefront, REST API and admin dashboard.
-   Run: npm install && npm start   (defaults to http://localhost:3000) */
+   Run: npm install && npm start   (defaults to http://localhost:3000)
+   Data lives in Postgres (DATABASE_URL); local dev without it uses in-memory Postgres. */
 'use strict';
 
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
-const { open, rowToProduct, rowToCategory, DB_PATH } = require('./db');
+const { init, query, getPool, rowToProduct, rowToCategory, USE_MEMORY } = require('./db');
 
 const app = express();
-const db = open();
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_USER = process.env.ADMIN_USER || 'admin';
@@ -24,13 +24,14 @@ app.use((req, res, next) => {
 });
 
 /* ------------------------------------------------------------------ helpers */
-function productsAll() {
-  return db.prepare('SELECT * FROM products ORDER BY rowid').all().map(rowToProduct);
+async function productsAll() {
+  const { rows } = await query('SELECT * FROM products ORDER BY id');
+  return rows.map(rowToProduct);
 }
 
-function productOne(id) {
-  const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
-  return row ? rowToProduct(row) : null;
+async function productOne(id) {
+  const { rows } = await query('SELECT * FROM products WHERE id = $1', [id]);
+  return rows.length ? rowToProduct(rows[0]) : null;
 }
 
 function unitPrice(product, variantId) {
@@ -39,7 +40,7 @@ function unitPrice(product, variantId) {
 }
 
 /** Prices a list of {id, qty, variant} lines against the database. */
-function priceLines(items) {
+async function priceLines(items) {
   if (!Array.isArray(items) || items.length === 0) {
     const err = new Error('Cart is empty');
     err.status = 400;
@@ -47,7 +48,7 @@ function priceLines(items) {
   }
   const lines = [];
   for (const item of items) {
-    const product = productOne(item.id);
+    const product = await productOne(item.id);
     if (!product) {
       const err = new Error(`Unknown product: ${item.id}`);
       err.status = 400;
@@ -90,17 +91,29 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-/* --------------------------------------------------------------- storefront */
-app.get('/api/catalog', (req, res) => {
-  res.json({
-    categories: db.prepare('SELECT * FROM categories ORDER BY position').all().map(rowToCategory),
-    products: productsAll()
+const wrap = (fn) => (req, res) => {
+  fn(req, res).catch((err) => {
+    console.error('[api]', err.message);
+    res.status(err.status || 500).json({ error: err.message });
   });
-});
+};
 
-app.get('/api/products', (req, res) => {
+/* --------------------------------------------------------------- storefront */
+app.get('/api/health', wrap(async (req, res) => {
+  res.json({ ok: true, storage: USE_MEMORY ? 'memory' : 'postgres' });
+}));
+
+app.get('/api/catalog', wrap(async (req, res) => {
+  const cats = await query('SELECT * FROM categories ORDER BY position');
+  res.json({
+    categories: cats.rows.map(rowToCategory),
+    products: await productsAll()
+  });
+}));
+
+app.get('/api/products', wrap(async (req, res) => {
   const { category, q, min, max, sort } = req.query;
-  let list = productsAll();
+  let list = await productsAll();
   if (category && category !== 'all') list = list.filter((p) => p.category === category);
   if (min) list = list.filter((p) => p.price >= Number(min));
   if (max) list = list.filter((p) => p.price <= Number(max));
@@ -114,91 +127,91 @@ app.get('/api/products', (req, res) => {
   else if (sort === 'rating') list.sort((a, b) => b.rating - a.rating);
   else list.sort((a, b) => b.reviews * b.rating - a.reviews * a.rating);
   res.json({ count: list.length, products: list });
-});
+}));
 
-app.get('/api/products/:id', (req, res) => {
-  const product = productOne(req.params.id);
+app.get('/api/products/:id', wrap(async (req, res) => {
+  const product = await productOne(req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
   res.json({ product });
-});
+}));
 
-app.post('/api/cart/quote', (req, res) => {
-  try {
-    res.json(priceLines(req.body && req.body.items));
-  } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+app.post('/api/cart/quote', wrap(async (req, res) => {
+  res.json(await priceLines(req.body && req.body.items));
+}));
+
+app.post('/api/orders', wrap(async (req, res) => {
+  const body = req.body || {};
+  const customer = body.customer || {};
+  if (!customer.name || String(customer.name).trim().length < 3) {
+    return res.status(400).json({ error: 'A full name is required' });
   }
-});
+  if (!/^(\+?20)?0?1[0125]\d{8}$/.test(String(customer.phone || '').replace(/[\s-]/g, ''))) {
+    return res.status(400).json({ error: 'A valid Egyptian mobile number is required' });
+  }
+  if (!customer.city || !customer.address) {
+    return res.status(400).json({ error: 'City and address are required' });
+  }
 
-app.post('/api/orders', (req, res) => {
+  const priced = await priceLines(body.items);
+  for (const line of priced.lines) {
+    if (line.qty > line.stock) {
+      return res.status(409).json({ error: `Not enough stock for ${line.name.en} (${line.stock} left)` });
+    }
+  }
+
+  const reference = 'SP-' + Date.now().toString(36).toUpperCase().slice(-6) + crypto.randomInt(100, 999);
+  const now = new Date().toISOString();
+  const pool = getPool();
+  const client = await pool.connect();
+  let orderId = null;
   try {
-    const body = req.body || {};
-    const customer = body.customer || {};
-    if (!customer.name || String(customer.name).trim().length < 3) {
-      return res.status(400).json({ error: 'A full name is required' });
-    }
-    if (!/^(\+?20)?0?1[0125]\d{8}$/.test(String(customer.phone || '').replace(/[\s-]/g, ''))) {
-      return res.status(400).json({ error: 'A valid Egyptian mobile number is required' });
-    }
-    if (!customer.city || !customer.address) {
-      return res.status(400).json({ error: 'City and address are required' });
-    }
-
-    const priced = priceLines(body.items);
-
-    // stock check before anything is written
-    for (const line of priced.lines) {
-      if (line.qty > line.stock) {
-        return res.status(409).json({ error: `Not enough stock for ${line.name.en} (${line.stock} left)` });
-      }
-    }
-
-    const reference = 'SP-' + Date.now().toString(36).toUpperCase().slice(-6) +
-      crypto.randomInt(100, 999);
-    const now = new Date().toISOString();
-
-    const createOrder = db.transaction(() => {
-      const info = db.prepare(`INSERT INTO orders
+    await client.query('BEGIN');
+    const ins = await client.query(
+      `INSERT INTO orders
         (reference, name, phone, email, city, address, notes, payment, subtotal, shipping, total, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`)
-        .run(reference, String(customer.name).trim(), String(customer.phone), customer.email || '',
-          customer.city, customer.address, customer.notes || '', body.payment === 'card' ? 'card' : 'cod',
-          priced.subtotal, priced.shipping, priced.total, now);
-
-      const orderId = info.lastInsertRowid;
-      const insertItem = db.prepare(`INSERT INTO order_items
-        (order_id, product_id, name_ar, name_en, color, variant, qty, unit_price, line_total)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-      const decStock = db.prepare('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?');
-
-      for (const line of priced.lines) {
-        insertItem.run(orderId, line.productId, line.name.ar, line.name.en, line.color, line.variant,
-          line.qty, line.unit, line.line);
-        decStock.run(line.qty, line.productId);
-      }
-      return orderId;
-    });
-
-    const orderId = createOrder();
-    res.status(201).json({
-      reference,
-      orderId,
-      subtotal: priced.subtotal,
-      shipping: priced.shipping,
-      total: priced.total,
-      status: 'new'
-    });
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'new',$12) RETURNING id`,
+      [reference, String(customer.name).trim(), String(customer.phone), customer.email || '',
+        customer.city, customer.address, customer.notes || '', body.payment === 'card' ? 'card' : 'cod',
+        priced.subtotal, priced.shipping, priced.total, now]
+    );
+    orderId = ins.rows[0].id;
+    for (const line of priced.lines) {
+      await client.query(
+        `INSERT INTO order_items
+          (order_id, product_id, name_ar, name_en, color, variant, qty, unit_price, line_total)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [orderId, line.productId, line.name.ar, line.name.en, line.color, line.variant,
+          line.qty, line.unit, line.line]
+      );
+      await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2',
+        [line.qty, line.productId]);
+    }
+    await client.query('COMMIT');
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-});
 
-app.get('/api/orders/:reference', (req, res) => {
-  const order = db.prepare('SELECT * FROM orders WHERE reference = ?').get(req.params.reference);
-  if (!order) return res.status(404).json({ error: 'Order not found' });
-  order.items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
+  res.status(201).json({
+    reference,
+    orderId,
+    subtotal: priced.subtotal,
+    shipping: priced.shipping,
+    total: priced.total,
+    status: 'new'
+  });
+}));
+
+app.get('/api/orders/:reference', wrap(async (req, res) => {
+  const { rows } = await query('SELECT * FROM orders WHERE UPPER(reference) = UPPER($1)', [req.params.reference]);
+  if (!rows.length) return res.status(404).json({ error: 'Order not found' });
+  const order = rows[0];
+  const items = await query('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [order.id]);
+  order.items = items.rows;
   res.json({ order });
-});
+}));
 
 /* ------------------------------------------------------------------- admin */
 app.post('/api/admin/login', (req, res) => {
@@ -206,7 +219,7 @@ app.post('/api/admin/login', (req, res) => {
   if (username !== ADMIN_USER || password !== ADMIN_PASS) {
     return res.status(401).json({ error: 'Wrong username or password' });
   }
-  const payload = String(Date.now() + 1000 * 60 * 60 * 8); // 8 hours
+  const payload = String(Date.now() + 1000 * 60 * 60 * 8);
   const token = encodeURIComponent(`${payload}.${sign(payload)}`);
   res.setHeader('Set-Cookie', `sp_admin=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 8}`);
   res.json({ ok: true, user: ADMIN_USER });
@@ -221,45 +234,55 @@ app.get('/api/admin/session', (req, res) => {
   res.json({ signedIn: isAdmin(req), user: isAdmin(req) ? ADMIN_USER : null });
 });
 
-app.get('/api/admin/stats', requireAdmin, (req, res) => {
-  const orders = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS revenue FROM orders').get();
-  const newOrders = db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'new'").get().n;
-  const products = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(stock), 0) AS units FROM products').get();
-  const lowStock = db.prepare('SELECT COUNT(*) AS n FROM products WHERE stock <= 5').get().n;
-  res.json({ orders: orders.n, revenue: orders.revenue, newOrders, products: products.n, units: products.units, lowStock });
-});
-
-app.get('/api/admin/orders', requireAdmin, (req, res) => {
-  const orders = db.prepare('SELECT * FROM orders ORDER BY id DESC').all();
-  const items = db.prepare('SELECT * FROM order_items').all();
-  orders.forEach((order) => {
-    order.items = items.filter((i) => i.order_id === order.id);
+app.get('/api/admin/stats', requireAdmin, wrap(async (req, res) => {
+  const totals = await query(`SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS revenue,
+      COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS new_orders FROM orders`);
+  const stock = await query(`SELECT COUNT(*) AS n, COALESCE(SUM(stock), 0) AS units,
+      COALESCE(SUM(CASE WHEN stock <= 5 THEN 1 ELSE 0 END), 0) AS low FROM products`);
+  const t = totals.rows[0];
+  const s = stock.rows[0];
+  res.json({
+    orders: Number(t.n),
+    revenue: Number(t.revenue),
+    newOrders: Number(t.new_orders),
+    products: Number(s.n),
+    units: Number(s.units),
+    lowStock: Number(s.low)
   });
-  res.json({ count: orders.length, orders });
-});
+}));
 
-app.patch('/api/admin/orders/:id', requireAdmin, (req, res) => {
-  const allowed = ['new', 'processing', 'shipped', 'delivered', 'cancelled'];
+app.get('/api/admin/orders', requireAdmin, wrap(async (req, res) => {
+  const orders = await query('SELECT * FROM orders ORDER BY id DESC');
+  const items = await query('SELECT * FROM order_items ORDER BY id');
+  orders.rows.forEach((order) => {
+    order.items = items.rows.filter((i) => i.order_id === order.id);
+  });
+  res.json({ count: orders.rows.length, orders: orders.rows });
+}));
+
+app.patch('/api/admin/orders/:id', requireAdmin, wrap(async (req, res) => {
+  const allowed = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
   const status = String((req.body || {}).status || '');
   if (!allowed.includes(status)) return res.status(400).json({ error: 'Unknown status' });
-  const info = db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, req.params.id);
-  if (!info.changes) return res.status(404).json({ error: 'Order not found' });
+  const out = await query('UPDATE orders SET status = $1 WHERE id = $2 RETURNING id',
+    [status, Number(req.params.id)]);
+  if (!out.rows.length) return res.status(404).json({ error: 'Order not found' });
   res.json({ ok: true, id: Number(req.params.id), status });
-});
+}));
 
-app.get('/api/admin/products', requireAdmin, (req, res) => {
-  res.json({ products: productsAll() });
-});
+app.get('/api/admin/products', requireAdmin, wrap(async (req, res) => {
+  res.json({ products: await productsAll() });
+}));
 
-app.patch('/api/admin/products/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/products/:id', requireAdmin, wrap(async (req, res) => {
   const body = req.body || {};
-  const product = productOne(req.params.id);
+  const product = await productOne(req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
   const stock = body.stock === undefined ? product.stock : Math.max(0, parseInt(body.stock, 10) || 0);
   const price = body.price === undefined ? product.price : Math.max(0, parseInt(body.price, 10) || 0);
-  db.prepare('UPDATE products SET stock = ?, price = ? WHERE id = ?').run(stock, price, req.params.id);
-  res.json({ ok: true, product: productOne(req.params.id) });
-});
+  await query('UPDATE products SET stock = $1, price = $2 WHERE id = $3', [stock, price, req.params.id]);
+  res.json({ ok: true, product: await productOne(req.params.id) });
+}));
 
 /* ------------------------------------------------------------------- static */
 app.use('/admin', express.static(path.join(__dirname, '..', 'admin'), { extensions: ['html'] }));
@@ -269,12 +292,20 @@ app.use((req, res) => {
   res.status(404).sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-if (require.main === module) {
+async function start() {
+  await init();
   app.listen(PORT, () => {
     console.log(`Shop Pro running on http://localhost:${PORT}`);
     console.log(`Admin dashboard: http://localhost:${PORT}/admin  (user: ${ADMIN_USER})`);
-    console.log(`Database: ${DB_PATH}`);
+    console.log(`Storage: ${USE_MEMORY ? 'in-memory Postgres (dev)' : 'Postgres'}`);
   });
 }
 
-module.exports = app;
+if (require.main === module) {
+  start().catch((err) => {
+    console.error('Failed to start:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { app, start };
