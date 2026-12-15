@@ -133,3 +133,20 @@ button.danger { background: rgba(255,77,109,.16); border-color: rgba(255,77,109,
 button.danger-text { color: #ff8fa3; border-color: rgba(255,77,109,.32); }
 .status-select { margin-top: 6px; width: 118px; padding: 5px 8px; font-size: 12.5px; }
 @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }
+
+/* ---- bilingual switch and RTL adjustments ---- */
+.lang-btn {
+  position: absolute; top: 14px; inset-inline-end: 14px; background: transparent;
+  border: 1px solid var(--line-2); color: var(--ink); font-size: 12.5px; padding: 6px 12px;
+  border-radius: 9px; cursor: pointer;
+}
+.login-card { position: relative; }
+html[dir="rtl"] .login-card h1,
+html[dir="rtl"] .login-card p { text-align: right; }
+html[dir="rtl"] table th,
+html[dir="rtl"] table td { text-align: right; }
+html[dir="rtl"] .stat span,
+html[dir="rtl"] .stat strong { text-align: right; }
+html[dir="rtl"] .form-grid label { text-align: right; }
+html[dir="rtl"] .toast { left: auto; right: 22px; }
+html[dir="ltr"] .toast { right: auto; left: 22px; }

@@ -1,27 +1,28 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shop Pro — Admin</title>
+<title data-i18n="login.title">Shop Pro — لوحة التحكم</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="admin.css?v=20261215i">
+<link rel="stylesheet" href="admin.css?v=20261215k">
 </head>
 <body>
 
 <section class="login-screen" id="login-screen">
   <form class="login-card" id="login-form">
     <div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/img/icons.svg#i-bolt" style="color:#2f6bff"></use></svg></div>
-    <h1>Shop Pro — Admin</h1>
-    <p>Enter the admin password to manage orders and stock.</p>
+    <button class="lang-btn" type="button" id="lang-switch-login">English</button>
+    <h1 data-i18n="login.title">Shop Pro — لوحة التحكم</h1>
+    <p data-i18n="login.sub">اكتب باسورد الأدمن عشان تدير الطلبات والمخزون.</p>
     <div class="field">
-      <label for="password">Password</label>
+      <label for="password" data-i18n="login.password">الباسورد</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
     </div>
-    <button type="submit" style="width:100%">Sign in</button>
+    <button type="submit" style="width:100%" data-i18n="login.signin">دخول</button>
     <p class="error" id="login-error" hidden></p>
-    <p class="hint">The password is checked on the server and is never stored in this page.</p>
+    <p class="hint" data-i18n="login.hint">الباسورد بيتأكد على السيرفر ومش محفوظ في الصفحة دي.</p>
   </form>
 </section>
 
@@ -29,11 +30,12 @@
   <div class="wrap">
     <div class="topbar">
       <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/img/icons.svg#i-bolt" style="color:#2f6bff"></use></svg></span>
-      <h1>Shop Pro — Admin</h1>
+      <h1 data-i18n="login.title">Shop Pro — لوحة التحكم</h1>
       <div class="spacer"></div>
       <span class="who" id="who"></span>
-      <a class="who" href="/" target="_blank" rel="noopener">View store</a>
-      <button class="ghost small" type="button" id="logout">Sign out</button>
+      <a class="who" href="/" target="_blank" rel="noopener" data-i18n="app.viewstore">المتجر</a>
+      <button class="ghost small" type="button" id="lang-switch">English</button>
+      <button class="ghost small" type="button" id="logout" data-i18n="app.signout">خروج</button>
     </div>
 
     <main>
@@ -41,30 +43,30 @@
 
       <section class="card">
         <header>
-          <h2>Add a product</h2>
+          <h2 data-i18n="add.title">إضافة منتج</h2>
           <span class="spacer"></span>
-          <span class="count">It appears in the store the moment you save it</span>
+          <span class="count" data-i18n="add.note">بيظهر في المتجر أول ما تحفظه</span>
         </header>
         <form id="add-product" class="add-form" autocomplete="off">
           <div class="form-grid">
-            <label>Name (English) *<input name="name_en" type="text" required minlength="2" placeholder="Anker Soundcore 4"></label>
-            <label>Name (Arabic)<input name="name_ar" type="text" placeholder="سماعة أنكر ساوندكور ٤"></label>
-            <label>Brand *<input name="brand" type="text" required placeholder="Anker"></label>
-            <label>Category *<select name="category" id="category-select" required></select></label>
-            <label>Price (EGP) *<input name="price" type="number" min="1" step="1" required placeholder="2499"></label>
-            <label>Stock *<input name="stock" type="number" min="0" step="1" required value="10"></label>
-            <label>Short line (English)<input name="tagline_en" type="text" placeholder="Battery that lasts two days"></label>
-            <label>Short line (Arabic)<input name="tagline_ar" type="text" placeholder="بطارية تكفي يومين"></label>
-            <label class="wide">Description (English)<textarea name="desc_en" rows="2"></textarea></label>
-            <label class="wide">Description (Arabic)<textarea name="desc_ar" rows="2"></textarea></label>
-            <label class="wide">Photo * — PNG, JPEG, WebP or GIF, up to 3 MB
+            <label><span data-i18n="add.nameEn">الاسم بالإنجليزي *</span><input name="name_en" type="text" required minlength="2" placeholder="Anker Soundcore 4"></label>
+            <label><span data-i18n="add.nameAr">الاسم بالعربي</span><input name="name_ar" type="text" placeholder="سماعة أنكر ساوندكور ٤"></label>
+            <label><span data-i18n="add.brand">الماركة *</span><input name="brand" type="text" required placeholder="Anker"></label>
+            <label><span data-i18n="add.category">القسم *</span><select name="category" id="category-select" required></select></label>
+            <label><span data-i18n="add.price">السعر (ج.م) *</span><input name="price" type="number" min="1" step="1" required placeholder="2499"></label>
+            <label><span data-i18n="add.stock">المخزون *</span><input name="stock" type="number" min="0" step="1" required value="10"></label>
+            <label><span data-i18n="add.taglineEn">سطر قصير بالإنجليزي</span><input name="tagline_en" type="text"></label>
+            <label><span data-i18n="add.taglineAr">سطر قصير بالعربي</span><input name="tagline_ar" type="text" placeholder="بطارية تكفي يومين"></label>
+            <label class="wide"><span data-i18n="add.descEn">الوصف بالإنجليزي</span><textarea name="desc_en" rows="2"></textarea></label>
+            <label class="wide"><span data-i18n="add.descAr">الوصف بالعربي</span><textarea name="desc_ar" rows="2"></textarea></label>
+            <label class="wide"><span data-i18n="add.photo">صورة المنتج * — PNG أو JPEG أو WebP أو GIF، لحد 3 ميجا</span>
               <input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required>
             </label>
           </div>
           <div class="form-actions">
-            <div class="preview" id="image-preview" hidden><img alt="Chosen photo preview"></div>
+            <div class="preview" id="image-preview" hidden><img alt=""></div>
             <span class="spacer"></span>
-            <button class="primary" type="submit" id="add-submit">Add product</button>
+            <button class="primary" type="submit" id="add-submit" data-i18n="add.submit">إضافة المنتج</button>
           </div>
           <p class="error" id="add-error" hidden></p>
         </form>
@@ -72,14 +74,21 @@
 
       <section class="card">
         <header>
-          <h2>Products &amp; stock</h2>
+          <h2 data-i18n="prod.title">المنتجات والمخزون</h2>
           <span class="spacer"></span>
           <span class="count" id="products-count"></span>
         </header>
         <div class="table-scroll">
           <table>
             <thead>
-              <tr><th></th><th>Product</th><th>Category</th><th>Price (EGP)</th><th>Stock</th><th>Actions</th></tr>
+              <tr>
+                <th></th>
+                <th data-i18n="th.product">المنتج</th>
+                <th data-i18n="th.category">القسم</th>
+                <th data-i18n="th.price">السعر (ج.م)</th>
+                <th data-i18n="th.stock">المخزون</th>
+                <th data-i18n="th.actions">إجراءات</th>
+              </tr>
             </thead>
             <tbody id="products-body"></tbody>
           </table>
@@ -88,14 +97,23 @@
 
       <section class="card">
         <header>
-          <h2>Open orders</h2>
+          <h2 data-i18n="orders.open.title">الطلبات المفتوحة</h2>
           <span class="spacer"></span>
-          <span class="count">new, confirmed and shipped — still needs you</span>
+          <span class="count" data-i18n="orders.open.note">جديد، مؤكد، واتشحن — لسه محتاج منك</span>
         </header>
         <div class="table-scroll">
           <table>
             <thead>
-              <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Placed</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th data-i18n="th.order">الطلب</th>
+                <th data-i18n="th.customer">العميل</th>
+                <th data-i18n="th.items">المنتجات</th>
+                <th data-i18n="th.total">الإجمالي</th>
+                <th data-i18n="th.payment">الدفع</th>
+                <th data-i18n="th.placed">التاريخ</th>
+                <th data-i18n="th.status">الحالة</th>
+                <th data-i18n="th.actions">إجراءات</th>
+              </tr>
             </thead>
             <tbody id="open-orders-body"></tbody>
           </table>
@@ -104,14 +122,23 @@
 
       <section class="card">
         <header>
-          <h2>Finished orders</h2>
+          <h2 data-i18n="orders.finished.title">الطلبات المنتهية</h2>
           <span class="spacer"></span>
-          <span class="count">delivered and cancelled</span>
+          <span class="count" data-i18n="orders.finished.note">اتسلمت أو اترفضت</span>
         </header>
         <div class="table-scroll">
           <table>
             <thead>
-              <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Placed</th><th>Status</th><th>Actions</th></tr>
+              <tr>
+                <th data-i18n="th.order">الطلب</th>
+                <th data-i18n="th.customer">العميل</th>
+                <th data-i18n="th.items">المنتجات</th>
+                <th data-i18n="th.total">الإجمالي</th>
+                <th data-i18n="th.payment">الدفع</th>
+                <th data-i18n="th.placed">التاريخ</th>
+                <th data-i18n="th.status">الحالة</th>
+                <th data-i18n="th.actions">إجراءات</th>
+              </tr>
             </thead>
             <tbody id="finished-orders-body"></tbody>
           </table>
@@ -122,6 +149,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="admin.js?v=20261215i"></script>
+<script src="admin.js?v=20261215k"></script>
 </body>
 </html>

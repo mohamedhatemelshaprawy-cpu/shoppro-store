@@ -398,9 +398,10 @@ app.delete('/api/admin/orders/:id', requireAdmin, wrap(async (req, res) => {
   if (!current.rows.length) return res.status(404).json({ error: 'Order not found' });
   const status = current.rows[0].status;
   const givesStockBack = status !== 'cancelled' && status !== 'shipped' && status !== 'delivered';
+  // put the stock back before the line items disappear
+  if (givesStockBack) await restoreStock(id, 'back');
   await query('DELETE FROM order_items WHERE order_id = $1', [id]);
   await query('DELETE FROM orders WHERE id = $1', [id]);
-  if (givesStockBack) await restoreStock(id, 'back');
   res.json({ ok: true, id, stockRestored: givesStockBack });
 }));
 
